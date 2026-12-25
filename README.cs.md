@@ -33,7 +33,7 @@ Hotová instalačka tu zatím ke stažení není, přibude, až bude program vyz
 
 - Je to raná verze. Vyzkoušená je s grabberem a s umělými kazetami, se skutečnou VHS kazetou ještě ne.
 - Grabber se nejdřív zkouší otevřít v normě PAL (720×576, 25 snímků za sekundu). NTSC vyzkoušené není.
-- Grabbery MS210x hlásí Windows zvuk jako mono 96 kHz, i když je to ve skutečnosti stereo 48 kHz. Program to zatím neopravuje, takže zvuk může být horší, než by mohl.
+- Grabbery MS210x hlásí Windows zvuk jako mono 96 kHz, i když je to ve skutečnosti stereo 48 kHz. Program to opravuje. Se skutečnou kazetou ještě není ověřené, jestli není prohozená levá a pravá strana.
 - H.265 ve Full HD potřebuje rychlejší procesor.
 
 ## Stavba instalačky

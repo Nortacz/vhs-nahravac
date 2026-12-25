@@ -35,7 +35,7 @@ There is no ready-made installer to download yet; it will come once the program 
 
 - An early version. It has been tested with the grabber and with artificial tapes, but not yet with a real VHS tape.
 - It asks the grabber for PAL (720×576, 25 fps) first. NTSC has not been tested.
-- MS210x grabbers report their sound to Windows as mono 96 kHz, although it is really stereo 48 kHz. The program does not correct this yet, so the sound may be worse than it could be.
+- MS210x grabbers report their sound to Windows as mono 96 kHz, although it is really stereo 48 kHz. The program corrects this. It has not been checked with a real tape that left and right are not swapped.
 - H.265 in Full HD needs a fairly fast processor.
 
 ## Building the installer

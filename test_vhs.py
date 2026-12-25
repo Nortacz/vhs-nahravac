@@ -1,4 +1,6 @@
 """Zkouška srovnávání obrazu: python test_vhs.py"""
+import subprocess
+
 import numpy as np
 
 import vhs
@@ -29,4 +31,16 @@ assert fix(left=200) == ""                                # polovina obrazu tmav
 assert fix(top=72, bottom=72, frames=20) == ""            # málo podkladů
 assert vhs.picture_shape(vhs.Part(), False) == (0, 0, 0, 0, 4 / 3)      # náhled, než se to pozná
 assert vhs.picture_shape(vhs.Part(), True)[4] == 16 / 9
+
+# zvuk z grabberu: jeden vzorek navíc a pak střídavě levý (440 Hz) a pravý (1 kHz) kanál
+t = np.arange(48000) / 48000
+stereo = np.stack([np.sin(2 * np.pi * 440 * t), np.sin(2 * np.pi * 1000 * t)], 1) * 20000
+sent = np.concatenate([[9], stereo.ravel()[:-1]]).astype("<i2").tobytes()
+cmd = [vhs.ffmpeg_exe(), "-v", "error", "-f", "s16le", "-ar", "96000", "-ac", "1", "-i", "-",
+       "-af", vhs.unmix(vhs.MIXED) + "anull"]
+raw = subprocess.run([*cmd, "-f", "s16le", "-"], input=sent, capture_output=True, check=True).stdout
+got = np.frombuffer(raw, "<i2").reshape(-1, 2).astype(float)
+err = min(np.abs(got[1000 + d:40000 + d] - stereo[1000:40000]).max() for d in range(-2, 3))
+assert err < 20, err                                      # kanály oddělené a ve stejný čas
+subprocess.run([*cmd, "-c:a", "aac", "-f", "null", "-"], input=sent, check=True)   # kodek ho vezme
 print("OK")

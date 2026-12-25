@@ -53,8 +53,43 @@ def list_devices():
     return parse_devices(r.stderr.decode("utf-8", "replace"))
 
 
+# Grabbery s čipem MS2100/MS2106 se hlásí jako mono 96 kHz, ale posílají stereo 48 kHz: vzorky
+# levého a pravého kanálu se střídají a první je navíc (stejně to opravuje i jádro Linuxu).
+MIXED = ["-sample_rate", "96000", "-channels", "1", "-sample_size", "16"]
+UNMIX = ("aeval=if(mod(n\\,2)\\,0*st(0\\,val(0))\\,2*ld(0))|if(mod(n\\,2)\\,0\\,2*val(0))"
+         ":c=stereo,aresample=48000:ochl=stereo,")
+
+
+def is_mixed(audio):
+    """Je to zvukový vstup grabberu s čipem MS2100/MS2106?"""
+    if sys.platform != "win32":
+        return False
+    import winreg
+    name, desc, path = ("{a45c254e-df1c-4efd-8020-67d146a850e0},2",
+                        "{b3f8fa53-0004-438e-9003-51a46e139bfc},6",
+                        "{b3f8fa53-0004-438e-9003-51a46e139bfc},2")
+    root = r"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Capture"
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, root) as devices:
+        for i in range(winreg.QueryInfoKey(devices)[0]):
+            try:
+                with winreg.OpenKey(devices, winreg.EnumKey(devices, i) + r"\Properties") as k:
+                    get = lambda key: winreg.QueryValueEx(k, key)[0]
+                    if f"{get(name)} ({get(desc)})" == audio and "VID_534D&PID_0021" in get(path):
+                        return True
+            except OSError:          # neúplný záznam po dávno odpojeném zařízení
+                pass
+    return False
+
+
+def unmix(inp):
+    """Začátek zvukového filtru pro vstup z device_input."""
+    return UNMIX if MIXED[0] in inp else ""
+
+
 def device_input(video, audio, forced_pal):
     args = ["-f", "dshow", "-rtbufsize", "512M"]
+    if audio and is_mixed(audio):
+        args += MIXED
     if forced_pal:
         args += ["-video_size", "720x576", "-framerate", "25"]
     return args + ["-i", f"video={video}" + (f":audio={audio}" if audio else "")]
@@ -65,8 +100,8 @@ def device_inputs(video, audio):
     return [device_input(video, audio, True), device_input(video, audio, False)]
 
 
-def monitor_output(url):
-    return ["-map", "0:a?", "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", "-f", "s16le", url]
+def monitor_output(url, inp):
+    return ["-map", "0:a?", "-af", unmix(inp) + "anull", "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", "-f", "s16le", url]
 
 
 class Viewer:
@@ -87,7 +122,7 @@ class Viewer:
             p = self.process = subprocess.Popen(
                 [ffmpeg_exe(), "-hide_banner", "-loglevel", "quiet", *inp, "-map", "0:v",
                  "-vf", f"yadif,fps={FPS * VIEW},scale={2 * W}:{2 * H},format=rgb24",
-                 "-f", "rawvideo", "pipe:1", *(monitor_output(self.url) if self.url else [])],
+                 "-f", "rawvideo", "pipe:1", *(monitor_output(self.url, inp) if self.url else [])],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, creationflags=NO_WINDOW)
             while len(data := p.stdout.read(size)) == size:
                 self.seen = True
@@ -470,13 +505,13 @@ class Recorder:
                "-map", "[rec]", "-map", "0:a?",
                *encoder(s.quality, s.codec), "-c:a", "aac", "-b:a", f"{AUDIO_KBPS}k"]
         if s.audio or s.test_input:
-            cmd += ["-af", "aresample=async=1,asetnsamples=12000,astats=metadata=1:reset=1,"
+            cmd += ["-af", unmix(inp) + "aresample=async=1,asetnsamples=12000,astats=metadata=1:reset=1,"
                            "ametadata=print:key=lavfi.astats.Overall.RMS_level"]
         cmd += ["-f", "segment", "-segment_format", "mpegts", "-segment_time", str(SEGMENT),
                 "-segment_list", "seznam.csv", "-segment_list_type", "csv", "%06d.ts",
                 "-map", "[an]", "-f", "rawvideo", "pipe:1"]
         if s.monitor_url and (s.audio or s.test_input):
-            cmd += monitor_output(s.monitor_url)
+            cmd += monitor_output(s.monitor_url, inp)
         p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE, creationflags=NO_WINDOW, cwd=store.dir)
         frames = queue.Queue()
