@@ -37,18 +37,19 @@ class Monitor:
         return self.levels if time.monotonic() - self.last < 1 else (SILENCE, SILENCE)
 
     def _receive(self):
-        peak, count = np.zeros(2), 0
+        high, low, count = np.full(2, -1.0), np.ones(2), 0
         while self.alive:
             try:
                 data = self.sock.recv(65536)
             except OSError:              # i vypršení čekání
                 continue
             x = np.frombuffer(data[:len(data) // 4 * 4], "<i2").reshape(-1, 2) / 32768
-            peak = np.maximum(peak, np.abs(x).max(axis=0, initial=0))
+            high, low = np.maximum(high, x.max(axis=0, initial=-1)), np.minimum(low, x.min(axis=0, initial=1))
             count += len(x)
             if count >= RATE // 10:
-                self.levels, self.last = (to_db(peak[0]), to_db(peak[1])), time.monotonic()
-                peak, count = np.zeros(2), 0
+                # půl rozkmitu, ne špička: grabber má i v tichu kanály posunuté od nuly
+                self.levels, self.last = tuple(map(to_db, (high - low) / 2)), time.monotonic()
+                high, low, count = np.full(2, -1.0), np.ones(2), 0
             if self.stream:
                 with self.lock:
                     self.buffer.append(x.astype("f4"))

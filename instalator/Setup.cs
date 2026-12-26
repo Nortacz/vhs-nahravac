@@ -15,7 +15,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("Instalace VHS nahrávače")]
 [assembly: AssemblyProduct("VHS nahrávač")]
-[assembly: AssemblyVersion("1.0.3.0")]
+[assembly: AssemblyVersion("1.0.4.0")]
 
 // Jedno exe: se ZIPem přilepeným na konci instaluje, bez něj (Odinstalovat.exe) odinstalovává.
 public static class Setup
