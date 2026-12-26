@@ -69,7 +69,6 @@ class App:
         self.monitor = zvuk.Monitor()
         self.monitor.volume = self.volume.get() / 100
         self.last_frame = 0.0
-        self.had_audio = "audio" in cfg
 
         f = ttk.Frame(root, padding=14)
         f.grid()
@@ -291,17 +290,14 @@ class App:
 
     def set_devices(self, v, a):
         self.vbox["values"], self.abox["values"] = v, [NO_AUDIO, *a]
-
-        def guess(names):
-            return next((n for n in names if any(
-                k in n.lower() for k in ("usb", "av to", "grab", "capture", "easycap"))),
-                names[0] if names else "")
-        # vybrané zařízení se nemění, ani když je zrovna odpojené
+        # vybrané zařízení se nemění, ani když je zrovna odpojené; bez grabberu zůstane prázdno
         if not self.video.get():
-            self.video.set(guess(v))
-        if not self.audio.get() or (self.audio.get() == NO_AUDIO and not self.had_audio and a):
-            self.audio.set(guess(a) or NO_AUDIO)
-        self.had_audio = self.had_audio or bool(a)
+            self.video.set(vhs.find_grabber(v))
+        if not self.audio.get() and self.video.get() in v:
+            self.audio.set(vhs.find_grabber(a))
+        if not self.video.get() and not self.trouble:
+            self.trouble = True
+            self.say("Připoj grabber, nebo vyber zařízení v poli Obraz.", AMBER)
         self.connected(bool(self.video.get()) and self.video.get() in v
                        or bool(os.environ.get("VHS_TEST_SOUBOR")))
         self.watch()
@@ -374,6 +370,10 @@ class App:
         if not self.is_connected:
             messagebox.showerror("VHS nahrávač", f"Zařízení „{self.video.get()}“ není připojené. "
                                  "Zapoj USB, nebo vyber jiné.")
+            return
+        if not self.audio.get() and not test:
+            messagebox.showerror("VHS nahrávač", "Vyber zvuk z grabberu. Když ho nahrát nechceš, "
+                                 f"vyber {NO_AUDIO}.")
             return
         self.save_config()
         audio = self.audio.get()

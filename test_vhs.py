@@ -47,6 +47,10 @@ err = min(np.abs(got[1000 + d:40000 + d] - stereo[1000:40000]).max() for d in ra
 assert err < 20, err                                      # kanály oddělené a ve stejný čas
 subprocess.run([*cmd, "-c:a", "aac", "-f", "null", "-"], input=sent, check=True)   # kodek ho vezme
 
+# sám se vybere jen grabber, ne mobil ani webkamera
+assert vhs.find_grabber(["Mobil (Virtuální kamera Windows)", "USB2.0 HD UVC WebCam", "USB Video"]) == "USB Video"
+assert vhs.find_grabber(["Mobil (Virtuální kamera Windows)", "USB2.0 HD UVC WebCam"]) == vhs.find_grabber([]) == ""
+
 # aktualizace: nabídne jen novější vydání se správným souborem a poškozený nespustí
 def release(tag, name=aktualizace.FILE):
     asset = dict(name=name, browser_download_url="adresa", digest="sha256:" + hashlib.sha256(b"x").hexdigest())

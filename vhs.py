@@ -44,6 +44,12 @@ def parse_devices(text):
     return found["video"], found["audio"]
 
 
+def find_grabber(names):
+    """První zařízení, které vypadá jako grabber, nebo "". Webkamera na USB to není."""
+    return next((n for n in names if "cam" not in n.lower() and any(
+        k in n.lower() for k in ("usb", "av to", "grab", "capture", "easycap"))), "")
+
+
 def list_devices():
     if sys.platform != "win32":
         return [], []

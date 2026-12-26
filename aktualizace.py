@@ -10,7 +10,7 @@ from pathlib import Path
 
 import truststore
 
-VERSION = "1.0.5"                # jediné místo s číslem verze, sestavit.py ho dá i instalačce
+VERSION = "1.0.6"                # jediné místo s číslem verze, sestavit.py ho dá i instalačce
 LATEST = "https://api.github.com/repos/Nortacz/vhs-nahravac/releases/latest"
 FILE = "VHS-nahravac-aktualizace.exe"
 FOLDER = Path(__file__).parent
