@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -15,16 +16,16 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("Instalace VHS nahrávače")]
 [assembly: AssemblyProduct("VHS nahrávač")]
-[assembly: AssemblyVersion("1.0.4.0")]
 
 // Jedno exe: se ZIPem přilepeným na konci instaluje, bez něj (Odinstalovat.exe) odinstalovává.
+// Když v ZIPu není Python, je to jen aktualizace: vymění soubory programu a zbytek nechá být.
 public static class Setup
 {
     const string Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\VHS-nahravac", Folder = "VHS GRABBER", Name = "VHS nahrávač";
     static readonly string Me = Assembly.GetExecutingAssembly().Location;
     // jen tohle instalačka vytváří a jen tohle smí smazat; cokoliv jiného ve složce zůstane
     static readonly string[] Dirs = { "python", "modely", "__pycache__" },
-        Files = { "nahravac.pyw", "vhs.py", "ai.py", "zvuk.py", "popisky.json", "ikona.ico" };
+        Files = { "nahravac.pyw", "vhs.py", "ai.py", "zvuk.py", "aktualizace.py", "popisky.json", "requirements.txt", "ikona.ico" };
 
     static string Desktop { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Name + ".lnk"); } }
     static string Menu { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), Name + ".lnk"); } }
@@ -110,6 +111,41 @@ public static class Setup
         }
     }
 
+    static void Start(string dir) { Process.Start(new ProcessStartInfo(Path.Combine(dir, @"python\pythonw.exe"), "\"" + Path.Combine(dir, "nahravac.pyw") + "\"") { UseShellExecute = false, WorkingDirectory = dir }); }
+
+    // program se teprve zavírá, nebo si nový soubor zrovna prohlíží antivir
+    static void Patiently(Action a) { for (int i = 0; ; i++) try { a(); return; } catch (Exception) { if (i == 40) throw; Thread.Sleep(250); } }
+
+    static void Replace(string dir)
+    {
+        using (var zip = ZipFile.OpenRead(Me))
+        {
+            var files = zip.Entries.ToDictionary(e => Path.Combine(dir, e.FullName));
+            // staré se začnou měnit, až když jsou všechny nové celé na disku
+            try { foreach (var f in files) f.Value.ExtractToFile(f.Key + ".nova", true); }
+            catch (Exception) { foreach (var f in files) File.Delete(f.Key + ".nova"); throw; }
+            foreach (var f in files) { Patiently(() => File.Delete(f.Key)); Patiently(() => File.Move(f.Key + ".nova", f.Key)); }
+        }
+    }
+
+    static int Update(string dir)
+    {
+        int result = 1;
+        try
+        {
+            if (dir == null || Foreign(dir) || !File.Exists(Path.Combine(dir, @"python\pythonw.exe"))) { MessageBox.Show("Tohle je jen aktualizace. Nejdřív nainstaluj celý VHS nahrávač.", Name); return 1; }
+            string libs; using (var zip = ZipFile.OpenRead(Me)) using (var r = new StreamReader(zip.GetEntry("requirements.txt").Open())) libs = r.ReadToEnd();
+            if (File.ReadAllText(Path.Combine(dir, "requirements.txt")) != libs) throw new IOException("Tahle verze potřebuje celou novou instalačku z GitHubu.");
+            Patiently(() => MustNotRun(dir));
+            if (NeedsAdmin(dir)) Elevated("--prepis \"" + dir + "\"", "Soubory se nepodařilo vyměnit."); else Replace(dir);
+            if (string.Equals(Installed, dir, StringComparison.OrdinalIgnoreCase)) using (var k = Registry.CurrentUser.CreateSubKey(Key)) k.SetValue("DisplayVersion", Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
+            result = 0;
+        }
+        catch (Exception e) { MessageBox.Show("Aktualizace se nepovedla: " + e.Message, Name, MessageBoxButton.OK, MessageBoxImage.Error); }
+        try { MustNotRun(dir); } catch (IOException) { return result; } // pořád běží, druhé okno netřeba
+        Start(dir); return result; // i po nezdaru, stará verze jede dál
+    }
+
     static void Shortcut(string file, string dir)
     {
         dynamic l = ((dynamic)Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"))).CreateShortcut(file);
@@ -165,7 +201,7 @@ public static class Setup
             catch (Exception e) { msg.Text = "Nepovedlo se to: " + e.Message; }
             busy = false; go.IsEnabled = true; bar.Visibility = Visibility.Collapsed;
             if (!ok) { options.Visibility = Visibility.Visible; return; }
-            Process.Start(new ProcessStartInfo(Path.Combine(dir, @"python\pythonw.exe"), "\"" + Path.Combine(dir, "nahravac.pyw") + "\"") { UseShellExecute = false, WorkingDirectory = dir }); w.Close();
+            Start(dir); w.Close();
         };
         return new Application().Run(w);
     }
@@ -180,7 +216,10 @@ public static class Setup
         // spouští se samo jako správce, viz Elevated
         if (mode == "--smaz" && !full) { try { Remove(Path.GetDirectoryName(Me)); return 0; } catch (Exception) { return 1; } }
         if (mode == "--rozbal" && full) { try { Unpack(args[1], p => { }); return 0; } catch (Exception) { return 1; } }
+        if (mode == "--prepis" && full) { try { Replace(args[1]); return 0; } catch (Exception) { return 1; } }
         if (!full) return Uninstall(!quiet);
+        if (mode == "--aktualizuj") return Update(args[1]);
+        using (var z = ZipFile.OpenRead(Me)) if (z.GetEntry("python/pythonw.exe") == null) return Update(Installed);
         if (!quiet) return Window();
         try { Install(args[1], false, p => { }); return 0; } catch (Exception e) { Console.Error.WriteLine(e); return 1; }
     }

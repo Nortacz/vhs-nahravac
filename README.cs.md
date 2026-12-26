@@ -29,6 +29,10 @@ Potřebuješ 64bitové Windows 10 nebo 11.
 
 Hotová instalačka tu zatím ke stažení není, přibude, až bude program vyzkoušený se skutečnou kazetou. Do té doby si stáhni projekt a spusť `SPUSTIT.bat`. Při prvním spuštění si stáhne Python 3.13, pokud nemáš vhodnou verzi, knihovny a asi 450 MB modelů AI. Potřebuje k tomu [správce instalací Pythonu](https://www.python.org/downloads/) (příkaz `py`).
 
+## Aktualizace
+
+Nainstalovaný program se po spuštění podívá na GitHub. Když vyjde nová verze, tlačítko s číslem verze se změní na **Aktualizovat**. Klikni na něj a nová verze se stáhne, nainstaluje a zase zapne, nastavení i videa zůstanou. Stahuje se jen samotný program, ne knihovny a modely AI. Nahrávání to nikdy nepřeruší.
+
 ## Co zatím neumí nebo není ověřené
 
 - Je to raná verze. Vyzkoušená je s grabberem a s umělými kazetami, se skutečnou VHS kazetou ještě ne.
@@ -42,7 +46,7 @@ Hotová instalačka tu zatím ke stažení není, přibude, až bude program vyz
 py sestavit.py
 ```
 
-Vznikne `instalacka/VHS-nahravac-Setup.exe` (asi 860 MB) se vším uvnitř. `python test_vhs.py` zkontroluje odřezávání okrajů.
+Vznikne `instalacka/VHS-nahravac-Setup.exe` (asi 860 MB) se vším uvnitř a `VHS-nahravac-aktualizace.exe` (asi 0,2 MB), aktualizace, která patří do vydání na GitHubu. Číslo verze je v `aktualizace.py`. `python test_vhs.py` zkontroluje odřezávání okrajů.
 
 | Soubor | Co v něm je |
 |---|---|
@@ -50,6 +54,7 @@ Vznikne `instalacka/VHS-nahravac-Setup.exe` (asi 860 MB) se vším uvnitř. `pyt
 | `vhs.py` | grabber, nahrávání, rozbor obrazu, ukládání |
 | `ai.py`, `popisky.json` | AI, která hlídá obraz a čte titulky |
 | `zvuk.py` | ukazatel zvuku a poslech |
+| `aktualizace.py` | aktualizace z GitHubu |
 | `instalator/`, `sestavit.py` | instalačka a její stavba |
 
 ## Použité cizí části

@@ -31,6 +31,10 @@ You need 64-bit Windows 10 or 11.
 
 There is no ready-made installer to download yet; it will come once the program has been tested with a real tape. Until then, download the repository and run `SPUSTIT.bat`. The first start gets Python 3.13 if you have no suitable version, the libraries and about 450 MB of AI models. This needs the [Python install manager](https://www.python.org/downloads/) (the `py` command).
 
+## Updates
+
+The installed program looks at GitHub when it starts. When a new version is out, the button with the version number changes to **Aktualizovat** (Update). Click it and the new version is downloaded, installed and started; settings and videos stay. Only the program itself is downloaded, not the libraries and AI models. It never interrupts a recording.
+
 ## Known limits
 
 - An early version. It has been tested with the grabber and with artificial tapes, but not yet with a real VHS tape.
@@ -44,7 +48,7 @@ There is no ready-made installer to download yet; it will come once the program 
 py sestavit.py
 ```
 
-This makes `instalacka/VHS-nahravac-Setup.exe` (about 860 MB) with everything inside. `python test_vhs.py` checks the cropping logic.
+This makes `instalacka/VHS-nahravac-Setup.exe` (about 860 MB) with everything inside, and `VHS-nahravac-aktualizace.exe` (about 0.2 MB), the update that goes to a GitHub release. The version number is in `aktualizace.py`. `python test_vhs.py` checks the cropping logic.
 
 | File | What is in it |
 |---|---|
@@ -52,6 +56,7 @@ This makes `instalacka/VHS-nahravac-Setup.exe` (about 860 MB) with everything in
 | `vhs.py` | grabber, recording, picture analysis, saving |
 | `ai.py`, `popisky.json` | AI that watches the picture and reads titles |
 | `zvuk.py` | sound meter and listening |
+| `aktualizace.py` | updates from GitHub |
 | `instalator/`, `sestavit.py` | the installer and its build |
 
 ## Third-party parts

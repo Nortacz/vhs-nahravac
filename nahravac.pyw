@@ -12,6 +12,7 @@ from tkinter import filedialog, messagebox, ttk
 import numpy as np
 from PIL import Image, ImageTk
 
+import aktualizace
 import vhs
 import zvuk
 
@@ -35,6 +36,7 @@ class App:
         self.viewer = self.viewing = None            # živý náhled, když se nenahrává
         self.busy = False                            # zařízení drží nahrávání
         self.trouble = False
+        self.offer = None                            # novější verze na GitHubu
         self.known, self.looked, self.views = vhs.Part(), vhs.Part(), 0     # tvar náhledu
         self.countdown = None
         self.title_edited = False
@@ -223,6 +225,39 @@ class App:
             row=9, column=0, columnspan=3, sticky="w")
         ttk.Checkbutton(f, text="Odstranit prokládání (vodorovné „hřebínky“)",
                         variable=self.deint).grid(row=10, column=0, columnspan=3, sticky="w")
+        self.version = ttk.Button(f, text=f"Verze {aktualizace.VERSION}", command=self.upgrade)
+        if aktualizace.INSTALLED:
+            self.version.grid(row=11, column=0, columnspan=3, sticky="w", pady=(14, 0))
+            threading.Thread(target=self.look, args=(False,), daemon=True).start()
+
+    # ------------------------------------------------------------ aktualizace
+
+    def look(self, clicked):
+        """Ve vlákně: je na GitHubu nová verze? Bez kliknutí mlčí, i když nejde internet."""
+        offer, text = None, f"Máš nejnovější verzi {aktualizace.VERSION}."
+        try:
+            offer = aktualizace.newer()
+        except Exception:
+            text = "GitHub teď neodpovídá. Zkontroluj internet a zkus to znovu."
+        if offer:
+            text = f"Je tu nová verze {offer[0]}. Klikni na Aktualizovat, nastavení ti zůstane."
+        self.q.put(dict(offer=offer, text=text if offer or clicked else ""))
+
+    def fetch(self, offer):
+        """Ve vlákně: stáhne novou verzi."""
+        try:
+            self.q.put(dict(ready=aktualizace.fetch(*offer[1:])))
+        except Exception as e:
+            self.q.put(dict(offer=offer, text=f"Stažení se nepovedlo: {e}"))
+
+    def upgrade(self):
+        self.version.config(state="disabled")
+        if self.offer:
+            self.say(f"Stahuju verzi {self.offer[0]} z GitHubu…")
+            threading.Thread(target=self.fetch, args=(self.offer,), daemon=True).start()
+        else:
+            self.say("Dívám se na GitHub, jestli není nová verze…")
+            threading.Thread(target=self.look, args=(True,), daemon=True).start()
 
     def show_size(self, _event=None):
         gb = vhs.gb_per_hour(self.quality.get(), self.codec.get())
@@ -425,6 +460,24 @@ class App:
             if "event" in m:
                 self.note(*m["event"])
                 continue
+            if "offer" in m:
+                self.offer = m["offer"]
+                self.version.config(state="normal", text=f"Aktualizovat na {self.offer[0]}"
+                                    if self.offer else f"Verze {aktualizace.VERSION}")
+                if m["text"] and not self.rec:
+                    self.say(m["text"], AMBER if self.offer else FG)
+                continue
+            if "ready" in m:
+                self.version.config(state="normal")
+                if self.rec:         # nahrávání má přednost, tlačítko zůstane
+                    continue
+                try:
+                    aktualizace.start(m["ready"])
+                except OSError as e:
+                    self.say(f"Aktualizace se nespustila: {e}", RED)
+                    continue
+                self.close()
+                return
             last = None
             if "done" in m:
                 self.finish(m)
